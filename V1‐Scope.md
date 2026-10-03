@@ -47,8 +47,8 @@ As a person with scattered personal notes/documents across multiple files/folder
 | # | Module | Responsibility |
 |---|--------|-----------------|
 | 1 | **Ingestion** ✅ | Accept documents (markdown/PDF/txt) from a fixed local/uploaded source — **shipped v0.1.0, live in prod** |
-| 2 | **Chunking & Preprocessing** | Split documents into retrieval-sized chunks with metadata (source, position) |
-| 3 | **Embedding Service** | Convert chunks into vector embeddings |
+| 2 | **Chunking & Preprocessing** ✅ | Split documents into retrieval-sized chunks with metadata (source, position) — **shipped v0.1.0, live in prod** |
+| 3 | **Embedding Service** ✅ | Convert chunks into vector embeddings — **shipped v0.2.0, live in prod** |
 | 4 | **Vector Store** | Store & index embeddings for similarity search |
 | 5 | **Retrieval Engine** | Given a query, fetch top-N relevant chunks |
 | 6 | **Answer Generation (LLM layer)** | Construct prompt from retrieved chunks + query, call LLM, return grounded answer with citations |
@@ -107,6 +107,26 @@ Module 1 (Ingestion) is live in all 4 environments as of **v0.1.0**. A few real-
 - **Always `git pull origin dev` immediately before branching** — skipping this caused a branch to fork from stale history more than once during Module 1.
 - **Double-check the PR base branch before merging** — an accidental `main` merge during Module 1 required a `git reset --hard` cleanup.
 ---
+
+### 2.10 Module 2 & 3 — Shipped Notes (lessons for Module 4+)
+
+**Module 2 (Chunking)** shipped as part of v0.1.0 — fixed-size character chunking with overlap, no surprises worth flagging.
+
+**Module 3 (Embedding)** shipped as **v0.2.0**. Key decisions and lessons:
+
+**What it does:** Generates vector embeddings for each chunk using a local sentence-transformers model (no external API calls, no rate limits, fully private).
+
+**Key decisions:**
+- Model: `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions) — chosen over larger models (e.g. `bge-base-en-v1.5`, the original plan in section 2.6) specifically to fit Render's free-tier 512MB RAM limit
+- Embeddings computed at upload time and stored alongside each chunk in the in-memory store
+- `GET /embedding/documents/{filename}/embeddings` exposes dimension + sample values per chunk (not full vectors, to keep responses small)
+
+**Lessons learned (carry forward to Module 4+):**
+- Default `pip install torch` pulls a GPU-capable build (800MB-2GB+) even with no GPU present — always pin the CPU-only wheel via `--extra-index-url https://download.pytorch.org/whl/cpu`, never `--index-url` (that replaces PyPI entirely and breaks other package resolution)
+- A heavy library's *import statement* (not just instantiation) costs memory at process startup — defer the import itself inside the function that needs it, not just the object creation
+- Pre-cache ML models at Docker build time (`RUN python -c "..."`) so they're baked into the image, not downloaded on first request — the Dockerfile's `ARG` default must stay in sync with `app/config.py`'s default
+- `.gitignore` entries must match actual folder names exactly (`venv/` vs `.venv/`) — a mismatch let a 333MB virtualenv get committed
+- CORS errors on a deployed frontend can be a misleading symptom of the *backend crashing*, not an actual CORS misconfiguration — check server logs before assuming it's a CORS config issue
  
 ## 3. V2 Preview (unscoped — parking lot only)
 - Auto-sync from Notion/Drive/Obsidian
@@ -126,3 +146,4 @@ Module 1 (Ingestion) is live in all 4 environments as of **v0.1.0**. A few real-
 | 2026-09-24 | Tech stack updated to free-tier-first (Gemini instead of Claude API, Chroma, Supabase free tier, etc.) | Prototype should minimize cost; Claude API has limited free tier |
 | 2026-09-24 | Stack locked: Render (hosting), React (frontend), local `sentence-transformers` (embeddings) + Gemini (generation) | Privacy for personal notes + no rate-limit risk on embeddings; API budget reserved for generation quality |
 | 2026-09-27 | Module 1 (Ingestion) completed and shipped to prod as **v0.1.0** | Full ingestion pipeline (md/txt/PDF upload, parsing, document listing, frontend UI) built and verified end-to-end across dev/staging/preprod/prod |
+| 2026-10-03 | Module 2 (Chunking) and Module 3 (Embedding) completed and shipped to prod as **v0.1.0** / **v0.2.0** | Chunking shipped alongside Module 1 as v0.1.0; embedding pipeline built, hit and fixed an OOM crash on Render free tier via CPU-only torch + lazy imports, then shipped as v0.2.0 — both verified end-to-end across dev/staging/preprod/prod |

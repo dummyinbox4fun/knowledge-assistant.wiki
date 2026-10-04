@@ -49,8 +49,8 @@ As a person with scattered personal notes/documents across multiple files/folder
 | 1 | **Ingestion** ✅ | Accept documents (markdown/PDF/txt) from a fixed local/uploaded source — **shipped v0.1.0, live in prod** |
 | 2 | **Chunking & Preprocessing** ✅ | Split documents into retrieval-sized chunks with metadata (source, position) — **shipped v0.1.0, live in prod** |
 | 3 | **Embedding Service** ✅ | Convert chunks into vector embeddings — **shipped v0.2.0, live in prod** |
-| 4 | **Vector Store** | Store & index embeddings for similarity search |
-| 5 | **Retrieval Engine** | Given a query, fetch top-N relevant chunks |
+| 4 | **Vector Store** ✅ | Store & index embeddings for similarity search — **shipped v0.3.0, live in prod** |
+| 5 | **Retrieval Engine** ✅ | Given a query, fetch top-N relevant chunks — **shipped v0.3.0, live in prod** |
 | 6 | **Answer Generation (LLM layer)** | Construct prompt from retrieved chunks + query, call LLM, return grounded answer with citations |
 | 7 | **API Layer** | Backend endpoints connecting UI ↔ retrieval ↔ generation |
 | 8 | **Frontend / Chat UI** | Simple chat interface: ask question, see answer + sources |
@@ -127,6 +127,25 @@ Module 1 (Ingestion) is live in all 4 environments as of **v0.1.0**. A few real-
 - Pre-cache ML models at Docker build time (`RUN python -c "..."`) so they're baked into the image, not downloaded on first request — the Dockerfile's `ARG` default must stay in sync with `app/config.py`'s default
 - `.gitignore` entries must match actual folder names exactly (`venv/` vs `.venv/`) — a mismatch let a 333MB virtualenv get committed
 - CORS errors on a deployed frontend can be a misleading symptom of the *backend crashing*, not an actual CORS misconfiguration — check server logs before assuming it's a CORS config issue
+
+### 2.11 Module 4 & 5 — Shipped Notes (lessons for Module 6+)
+
+Shipped together as **v0.3.0**: Chroma vector store integration, and the semantic search endpoint built on top of it. Also includes a first slice of Module 8 (Frontend/Chat UI) — a search box — though the full chat UI waits on Module 6 (Answer Generation), since right now it shows raw matching chunks, not a generated answer.
+
+**What it does:**
+- Each uploaded chunk's embedding is mirrored into a persistent Chroma collection (keyed by `{filename}::{position}`, using `upsert` so re-uploads replace rather than duplicate)
+- `POST /retrieval/search` embeds a query and returns the top-k nearest chunks by cosine distance
+- Frontend search box lets you type a question and see ranked matching chunks with their source filename and distance score
+
+**Key decisions:**
+- Kept the existing in-memory document store untouched — Chroma writes are additive, wrapped in a non-fatal try/except, so a vector-store failure doesn't break the upload flow that everything else depends on
+- No relevance threshold on search — it always returns the top-k nearest chunks, even for a completely unrelated query. Deciding whether retrieved content is actually relevant enough to answer from is deferred to Module 6
+
+**Lessons learned (carry forward to Module 6+):**
+- **Chroma's "persistent" client is not actually persistent on Render's free tier.** `PersistentClient` writes to local disk, but Render free-tier web services have ephemeral storage — it resets on every restart/redeploy, same limitation as the in-memory document store. Acceptable for a v1 prototype; would need a persistent disk (paid) or a hosted vector DB to fix properly.
+- **Tests that exercise upload endpoints have side effects beyond the obvious ones.** The ingestion API tests call the real upload endpoint, which (after #39) also writes into the real local Chroma store at the default `chroma_path` — silently polluting the same folder used by local manual testing. Fixed with an autouse `conftest.py` fixture that redirects every test to an isolated temp path. Worth checking for this pattern again any time a new side effect gets added to a code path that tests already exercise.
+- **A file edited outside of version control can silently break parsing with no error.** `.gitignore` had two lines appended in UTF-16 while the rest of the file was plain UTF-8 — `git check-ignore` matched nothing, `venv/` went untracked again, with zero warning anywhere. Always edit shared config files like this in a proper editor, not via shell redirection, and spot-check with `git check-ignore -v <path>` after any `.gitignore` edit that doesn't behave as expected.
+- **PowerShell's quoting rules for native executables (`curl.exe`) differ from bash** — inline JSON with escaped quotes (`-d "{\"key\": \"value\"}"`) gets mangled. Writing the JSON to a file and using `-d "@file.json"` is more reliable on Windows.
  
 ## 3. V2 Preview (unscoped — parking lot only)
 - Auto-sync from Notion/Drive/Obsidian
@@ -147,3 +166,4 @@ Module 1 (Ingestion) is live in all 4 environments as of **v0.1.0**. A few real-
 | 2026-09-24 | Stack locked: Render (hosting), React (frontend), local `sentence-transformers` (embeddings) + Gemini (generation) | Privacy for personal notes + no rate-limit risk on embeddings; API budget reserved for generation quality |
 | 2026-09-27 | Module 1 (Ingestion) completed and shipped to prod as **v0.1.0** | Full ingestion pipeline (md/txt/PDF upload, parsing, document listing, frontend UI) built and verified end-to-end across dev/staging/preprod/prod |
 | 2026-10-03 | Module 2 (Chunking) and Module 3 (Embedding) completed and shipped to prod as **v0.1.0** / **v0.2.0** | Chunking shipped alongside Module 1 as v0.1.0; embedding pipeline built, hit and fixed an OOM crash on Render free tier via CPU-only torch + lazy imports, then shipped as v0.2.0 — both verified end-to-end across dev/staging/preprod/prod |
+| 2026-10-04 | Module 4 (Vector Store) and Module 5 (Retrieval Engine) completed and shipped to prod as **v0.3.0** | Chroma-backed persistent vector store, semantic search endpoint, and frontend search UI built, tested, and verified end-to-end across dev/staging/preprod/prod |

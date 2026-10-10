@@ -51,9 +51,9 @@ As a person with scattered personal notes/documents across multiple files/folder
 | 3 | **Embedding Service** ✅ | Convert chunks into vector embeddings — **shipped v0.2.0, live in prod** |
 | 4 | **Vector Store** ✅ | Store & index embeddings for similarity search — **shipped v0.3.0, live in prod** |
 | 5 | **Retrieval Engine** ✅ | Given a query, fetch top-N relevant chunks — **shipped v0.3.0, live in prod** |
-| 6 | **Answer Generation (LLM layer)** | Construct prompt from retrieved chunks + query, call LLM, return grounded answer with citations |
-| 7 | **API Layer** | Backend endpoints connecting UI ↔ retrieval ↔ generation |
-| 8 | **Frontend / Chat UI** | Simple chat interface: ask question, see answer + sources |
+| 6 | **Answer Generation (LLM layer)** ✅ | Shipped v0.4.0 |
+| 7 | **API Layer** ✅ | Shipped (v0.1.0–v0.4.0, cumulative) |
+| 8 | **Frontend / Chat UI** ✅ | Shipped v0.4.0 |
 | 9 | **Config & Environment Management** | Environment variables, secrets, per-env config (dev/staging/preprod/prod) |
 | 10 | **Logging & Observability** | Request logs, error tracking, basic usage metrics |
  
@@ -147,6 +147,35 @@ Shipped together as **v0.3.0**: Chroma vector store integration, and the semanti
 - **A file edited outside of version control can silently break parsing with no error.** `.gitignore` had two lines appended in UTF-16 while the rest of the file was plain UTF-8 — `git check-ignore` matched nothing, `venv/` went untracked again, with zero warning anywhere. Always edit shared config files like this in a proper editor, not via shell redirection, and spot-check with `git check-ignore -v <path>` after any `.gitignore` edit that doesn't behave as expected.
 - **PowerShell's quoting rules for native executables (`curl.exe`) differ from bash** — inline JSON with escaped quotes (`-d "{\"key\": \"value\"}"`) gets mangled. Writing the JSON to a file and using `-d "@file.json"` is more reliable on Windows.
  
+### 2.12 Module 7 & 8 — Shipped Notes
+
+**Module 7 (API Layer)** was not built as a standalone module — it was delivered
+incrementally as each module shipped its own endpoint:
+
+- `POST /ingestion/upload` (Module 1)
+- `GET /ingestion/documents` (Module 1)
+- `POST /retrieval/search` (Module 5)
+- `POST /generation/answer` (Module 6)
+- `GET /health` (infra)
+
+All endpoints use FastAPI + Pydantic request/response models, consistent
+error handling (400 for bad input, 502 for upstream/API failures), and are
+covered by their own test files (`test_ingestion_api.py`,
+`test_retrieval_api.py`, `test_generation_api.py`).
+
+**Module 8 (Frontend / Chat UI)** is the React (Vite) app in `frontend/`:
+
+- `UploadForm` — upload notes to the backend
+- `DocumentList` — view ingested documents
+- `ChatBox` — ask questions, see grounded answers + sources (replaced the
+  earlier raw `SearchBox`, which only returned chunks with no generated
+  answer)
+
+**Lesson learned:** neither module needed dedicated issues/PRs because they
+were thin layers over Modules 1–6. In hindsight we should have opened
+tracking issues anyway, even if trivial, purely so the Wiki table didn't
+drift out of sync with reality. Noted for any future module.
+
 ## 3. V2 Preview (unscoped — parking lot only)
 - Auto-sync from Notion/Drive/Obsidian
 - Multi-document-type support (OCR, images)
@@ -167,3 +196,4 @@ Shipped together as **v0.3.0**: Chroma vector store integration, and the semanti
 | 2026-09-27 | Module 1 (Ingestion) completed and shipped to prod as **v0.1.0** | Full ingestion pipeline (md/txt/PDF upload, parsing, document listing, frontend UI) built and verified end-to-end across dev/staging/preprod/prod |
 | 2026-10-03 | Module 2 (Chunking) and Module 3 (Embedding) completed and shipped to prod as **v0.1.0** / **v0.2.0** | Chunking shipped alongside Module 1 as v0.1.0; embedding pipeline built, hit and fixed an OOM crash on Render free tier via CPU-only torch + lazy imports, then shipped as v0.2.0 — both verified end-to-end across dev/staging/preprod/prod |
 | 2026-10-04 | Module 4 (Vector Store) and Module 5 (Retrieval Engine) completed and shipped to prod as **v0.3.0** | Chroma-backed persistent vector store, semantic search endpoint, and frontend search UI built, tested, and verified end-to-end across dev/staging/preprod/prod |
+| v0.4.0 | Module 7 & 8 formally marked complete (retroactive — functionality already shipped) |

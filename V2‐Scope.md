@@ -32,7 +32,7 @@ needs that a bare proof-of-concept doesn't.
 
 | # | Feature | Priority | Status |
 |---|---------|----------|--------|
-| 1 | **Basic API key authentication** | High | Not started |
+| 1 | **Basic API key authentication** | High | ✅ Shipped v0.6.0 |
 | 2 | **Persistent vector + document storage** | High | Not started |
 | 3 | **Request tracing (request IDs through logs)** | Medium | Not started |
 | 4 | **Document management (delete/re-index)** | Medium | Not started |
@@ -114,3 +114,4 @@ normal usage patterns are unaffected; verified locally and live.
 | Version | Change |
 |---|---|
 | v0.5.0 | V1 complete (baseline for V2) |
+| v0.6.0 | V2.1: Basic API key authentication shipped and verified across dev/staging/preprod/prod |

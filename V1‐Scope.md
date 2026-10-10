@@ -54,8 +54,8 @@ As a person with scattered personal notes/documents across multiple files/folder
 | 6 | **Answer Generation (LLM layer)** ✅ | Shipped v0.4.0 |
 | 7 | **API Layer** ✅ | Shipped (v0.1.0–v0.4.0, cumulative) |
 | 8 | **Frontend / Chat UI** ✅ | Shipped v0.4.0 |
-| 9 | **Config & Environment Management** | Environment variables, secrets, per-env config (dev/staging/preprod/prod) |
-| 10 | **Logging & Observability** | Request logs, error tracking, basic usage metrics |
+| 9 | **Config & Environment Management** ✅ | Shipped v0.5.0 |
+| 10 | **Logging & Observability** ✅ | Shipped v0.5.0 |
  
 ### 2.5 Use Cases / User Stories
  
@@ -90,12 +90,16 @@ Since this is a personal prototype, every layer is chosen to run on free tiers f
 - **Observability:** every failed request should be traceable in logs
 - **Security (baseline):** secrets never committed; single-user access gate in non-dev environments
 - **Cost awareness:** no runaway API usage (basic rate limiting acceptable)
+
 ### 2.8 Definition of Done — V1
 - All modules in 2.4 implemented and covered by at least basic tests
 - Deployed and verified working identically in dev, staging, preprod, and prod
 - A user can add a document, ask a question, and get a cited answer — end to end, in prod
 - No known critical bugs open
 - This document updated to reflect what was actually built (not just planned)
+- Observability: every failed request is traceable in logs (request-logging
+  middleware + per-module loggers, shipped v0.5.0)
+
 ### 2.9 Module 1 — Shipped Notes (lessons for Module 2+)
  
 Module 1 (Ingestion) is live in all 4 environments as of **v0.1.0**. A few real-world gotchas worth remembering for future modules, since they'll recur:
@@ -176,6 +180,37 @@ were thin layers over Modules 1–6. In hindsight we should have opened
 tracking issues anyway, even if trivial, purely so the Wiki table didn't
 drift out of sync with reality. Noted for any future module.
 
+### 2.13 Module 9 & 10 — Shipped Notes
+
+**Module 9 (Config & Environment Management):**
+- `docs/configuration.md` documents every env var: required/optional, default, purpose
+- Startup check (`validate_required_settings`) now fails loudly if `GEMINI_API_KEY` is
+  missing, instead of silently defaulting and only surfacing as a 502 on first use
+- Skipped automatically when `ENVIRONMENT=test`, so pytest never needs a real key
+
+**Lesson learned:** testing "missing env var" locally on Windows is trickier than
+expected — `$env:VAR=""` in PowerShell doesn't set an empty string, it *unsets* the
+variable entirely (Windows has no concept of an empty env var the way Unix does).
+The only reliable way to test "missing" locally is blanking the value directly in
+`.env`, not via the shell.
+
+**Module 10 (Logging & Observability):**
+- Structured logging configured via Python's `logging` module, level driven by
+  `settings.log_level`
+- Request-logging middleware logs method/path/status/duration for every request —
+  satisfies the charter's "every failed request should be traceable in logs"
+  requirement on its own
+- Per-module loggers added to ingestion, retrieval, and generation — logs successful
+  operations (INFO) and failures (WARNING/ERROR) with context (filename, truncated
+  query, chunk counts)
+- **Bug fixed as a side effect:** the vector store write in `/ingestion/upload` had a
+  bare `except Exception: pass` with zero visibility — a known blind spot from Module 4.
+  It now logs the actual error via `logger.error(...)`, closing that gap.
+
+Verified locally (unit tests + manual curl walkthrough watching log output) and live
+on dev (Render's log viewer confirmed the request-logging middleware working against
+real traffic).
+
 ## 3. V2 Preview (unscoped — parking lot only)
 - Auto-sync from Notion/Drive/Obsidian
 - Multi-document-type support (OCR, images)
@@ -197,3 +232,4 @@ drift out of sync with reality. Noted for any future module.
 | 2026-10-03 | Module 2 (Chunking) and Module 3 (Embedding) completed and shipped to prod as **v0.1.0** / **v0.2.0** | Chunking shipped alongside Module 1 as v0.1.0; embedding pipeline built, hit and fixed an OOM crash on Render free tier via CPU-only torch + lazy imports, then shipped as v0.2.0 — both verified end-to-end across dev/staging/preprod/prod |
 | 2026-10-04 | Module 4 (Vector Store) and Module 5 (Retrieval Engine) completed and shipped to prod as **v0.3.0** | Chroma-backed persistent vector store, semantic search endpoint, and frontend search UI built, tested, and verified end-to-end across dev/staging/preprod/prod |
 | v0.4.0 | Module 7 & 8 formally marked complete (retroactive — functionality already shipped) |
+| v0.5.0 | **V1 complete** — Module 9 (config validation) + Module 10 (structured logging) shipped and verified across dev/staging/preprod/prod. All 10 modules of the charter now done. |

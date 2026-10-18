@@ -115,3 +115,6 @@ normal usage patterns are unaffected; verified locally and live.
 |---|---|
 | v0.5.0 | V1 complete (baseline for V2) |
 | v0.6.0 | V2.1: Basic API key authentication shipped and verified across dev/staging/preprod/prod |
+| v0.7.0 | V2.2: Persistent vector and document storage shipped (Postgres + pgvector on Supabase, replacing Chroma and the in-memory store) and verified across dev/staging/preprod/prod |
+| v0.8.0 | V2.3: Request ID tracing shipped (per-request ID on every log line and an `X-Request-ID` response header), plus removal of the unused Chroma dependency, config field and Docker volume. Verified across dev/staging/preprod/prod |
+| v0.9.0 | V2 complete. V2.4 document deletion (with 409 on duplicate-filename uploads) and V2.5 global rate limiting shipped and verified across dev/staging/preprod/prod |

@@ -262,9 +262,10 @@ after a simulated crash; documentation updated.
   and thread load without noticeable delay
 ## 7. Open decisions
  
-Each is settled when the relevant feature starts.
+Directions agreed on 15 November 2026. Items marked "decide" are settled when
+the relevant feature starts.
  
-| # | Decision | Options | Leaning |
+| # | Decision | Options | Agreed direction |
 |---|---------|---------|---------|
 | 1 | Version tag for the release | `v1.1.0` (backward-compatible features) / `v2.0.0` | `v1.1.0` (see section 9) |
 | 2 | Retention of chats | Keep until the user deletes / auto-expire after N days | Keep until deleted |
@@ -297,3 +298,4 @@ existing endpoint in a breaking way, revisit it.
 | Version | Change |
 |---|---|
 | v1.0.0 | V3 complete (baseline for V4) |
+ 
